@@ -1,0 +1,35 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg-primary: #09090e;
+  --bg-secondary: #0f0f16;
+  --bg-surface: #13131c;
+  --border: #1a1a26;
+  --border-subtle: #141420;
+  --text-primary: #ededf0;
+  --text-secondary: #6b6b7b;
+  --text-muted: #3d3d50;
+  --accent: #4c6ef5;
+  --font-sans: var(--font-geist-mono), ui-monospace, monospace;
+  --font-serif: serif;
+}
+
+body {
+  background-color: var(--bg-primary);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+}
+
+/* Custom scrollbar for dark theme */
+::-webkit-scrollbar {
+  width: 6px;
+}
+::-webkit-scrollbar-track {
+  background: var(--bg-secondary);
+}
+::-webkit-scrollbar-thumb {
+  background: #2a2a3a;
+  border-radius: 3px;
+}
