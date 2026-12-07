@@ -44,6 +44,8 @@ class TaskRecord:
     status: TaskStatus = "queued"
     progress: str = "Waiting in queue..."
     tripo_task_id: Optional[str] = None
+    provider_job_id: Optional[str] = None
+    idempotency_key: Optional[str] = None
     model_path: Optional[str] = None
     glb_url: Optional[str] = None
     error: Optional[str] = None

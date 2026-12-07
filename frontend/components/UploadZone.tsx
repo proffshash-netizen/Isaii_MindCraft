@@ -1,11 +1,12 @@
 "use client";
 
 import React, { useCallback, useState, useRef, useEffect } from "react";
-
-// ---------------------------------------------------------------------------
-// Types
-// ---------------------------------------------------------------------------
-type TaskStatus = "queued" | "processing" | "done" | "failed";
+import {
+  pollTaskStatus,
+  resolveAssetUrl,
+  uploadProductImage,
+} from "@/lib/api";
+import type { TaskStatus } from "@/lib/api";
 
 interface UploadZoneProps {
   /** Called with the GLB URL when 3D generation completes */
@@ -17,7 +18,6 @@ interface UploadZoneProps {
 // ---------------------------------------------------------------------------
 const ACCEPTED_TYPES = ["image/jpeg", "image/png", "image/webp"];
 const ACCEPTED_EXT = ".jpg,.jpeg,.png,.webp";
-const API_UPLOAD_URL = "/api/upload";
 const POLL_INTERVAL_MS = 2000;
 
 // ---------------------------------------------------------------------------
@@ -50,16 +50,14 @@ export default function UploadZone({ onUploadComplete }: UploadZoneProps) {
 
     const pollInterval = setInterval(async () => {
       try {
-        const res = await fetch(`/api/task/${taskId}`);
-        if (!res.ok) throw new Error(`Poll failed (${res.status})`);
-        const data = await res.json();
+        const data = await pollTaskStatus(taskId);
 
         setTaskStatus(data.status);
         setTaskProgress(data.progress || "");
 
         if (data.status === "done" && data.glb_url) {
           clearInterval(pollInterval);
-          onUploadComplete(data.glb_url);
+          onUploadComplete(resolveAssetUrl(data.glb_url));
         } else if (data.status === "failed") {
           clearInterval(pollInterval);
           setError(data.error || "3D generation failed.");
@@ -103,20 +101,7 @@ export default function UploadZone({ onUploadComplete }: UploadZoneProps) {
       // Upload
       setIsUploading(true);
       try {
-        const formData = new FormData();
-        formData.append("file", file);
-
-        const res = await fetch(API_UPLOAD_URL, {
-          method: "POST",
-          body: formData,
-        });
-
-        if (!res.ok) {
-          const detail = await res.json().catch(() => ({}));
-          throw new Error(detail.detail || `Upload gagal (${res.status})`);
-        }
-
-        const data = await res.json();
+        const data = await uploadProductImage(file);
         // Backend now returns task_id for async 3D generation
         if (data.task_id) {
           setTaskId(data.task_id);

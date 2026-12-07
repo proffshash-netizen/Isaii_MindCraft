@@ -5,7 +5,7 @@ Credentials are never hardcoded, logged, or exposed to clients.
 
 from functools import lru_cache
 from pathlib import Path
-from typing import List
+from typing import List, Literal
 
 from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -20,51 +20,69 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
-    # Tripo Developer API v3
-    tripo_api_key: SecretStr = Field(default=SecretStr(""), alias="TRIPO_API_KEY")
-    tripo_base_url: str = Field(
-        default="https://openapi.tripo3d.ai/v3",
-        alias="TRIPO_BASE_URL",
+    # Generation provider
+    generation_provider: str = Field(default="mcpbytes", alias="GENERATION_PROVIDER")
+
+    # MCPBytes REST API v1
+    mcpbytes_api_key: SecretStr = Field(default=SecretStr(""), alias="MCPBYTES_API_KEY")
+    mcpbytes_base_url: str = Field(
+        default="https://api.mcpbytes.com/v1",
+        alias="MCPBYTES_BASE_URL",
     )
-    tripo_model_version: str = Field(
-        default="v3.1-20260211",
-        alias="TRIPO_MODEL_VERSION",
+    mcpbytes_quality: Literal["economy", "high", "max"] = Field(
+        default="economy",
+        alias="MCPBYTES_QUALITY",
     )
-    tripo_request_timeout_seconds: float = Field(
+    mcpbytes_request_timeout_seconds: float = Field(
         default=30.0,
-        alias="TRIPO_REQUEST_TIMEOUT_SECONDS",
+        alias="MCPBYTES_REQUEST_TIMEOUT_SECONDS",
         gt=0,
     )
-    tripo_download_timeout_seconds: float = Field(
+    mcpbytes_download_timeout_seconds: float = Field(
         default=60.0,
-        alias="TRIPO_DOWNLOAD_TIMEOUT_SECONDS",
+        alias="MCPBYTES_DOWNLOAD_TIMEOUT_SECONDS",
         gt=0,
     )
-    tripo_poll_interval_seconds: float = Field(
+    mcpbytes_poll_interval_seconds: float = Field(
         default=2.0,
-        alias="TRIPO_POLL_INTERVAL_SECONDS",
+        alias="MCPBYTES_POLL_INTERVAL_SECONDS",
         gt=0,
     )
-    tripo_generation_timeout_seconds: float = Field(
+    mcpbytes_generation_timeout_seconds: float = Field(
         default=300.0,
-        alias="TRIPO_GENERATION_TIMEOUT_SECONDS",
+        alias="MCPBYTES_GENERATION_TIMEOUT_SECONDS",
         gt=0,
     )
-    tripo_max_poll_errors: int = Field(
+    mcpbytes_max_poll_errors: int = Field(
         default=5,
-        alias="TRIPO_MAX_POLL_ERRORS",
+        alias="MCPBYTES_MAX_POLL_ERRORS",
         ge=1,
     )
 
-    # Upload limits
+    # Upload & abuse-protection limits
+    require_upload_access_code: bool = Field(
+        default=True,
+        alias="REQUIRE_UPLOAD_ACCESS_CODE",
+    )
+    upload_access_code: SecretStr = Field(
+        default=SecretStr(""),
+        alias="UPLOAD_ACCESS_CODE",
+    )
     max_file_size_mb: int = Field(default=10, alias="MAX_FILE_SIZE_MB", ge=1)
+    max_image_dimension: int = Field(default=4096, alias="MAX_IMAGE_DIMENSION", ge=64)
+    max_concurrent_jobs: int = Field(default=4, alias="MAX_CONCURRENT_JOBS", ge=1)
+    upload_rate_limit_per_minute: int = Field(
+        default=15,
+        alias="UPLOAD_RATE_LIMIT_PER_MINUTE",
+        ge=1,
+    )
 
     # CORS & HTTP security
     frontend_origin: str = Field(default="", alias="FRONTEND_ORIGIN")
     enable_hsts: bool = Field(default=False, alias="ENABLE_HSTS")
 
     # Storage paths
-    static_dir: Path = Field(default=BACKEND_DIR / "static")
+    static_dir: Path = Field(default=BACKEND_DIR / "static", alias="STATIC_DIR")
     database_path: Path = Field(
         default=BACKEND_DIR / "data" / "snapto3d.db",
         alias="DATABASE_PATH",
@@ -90,8 +108,11 @@ class Settings(BaseSettings):
                 origins.append(extra)
         return origins
 
-    def get_tripo_api_key(self) -> str:
-        return self.tripo_api_key.get_secret_value().strip()
+    def get_mcpbytes_api_key(self) -> str:
+        return self.mcpbytes_api_key.get_secret_value().strip()
+
+    def get_upload_access_code(self) -> str:
+        return self.upload_access_code.get_secret_value().strip()
 
     def ensure_directories(self) -> None:
         self.static_dir.mkdir(parents=True, exist_ok=True)

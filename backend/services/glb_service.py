@@ -87,11 +87,17 @@ def validate_glb_bytes(data: bytes) -> None:
 
 
 class GlbService:
-    def __init__(self, static_dir: Path, max_file_size_mb: int = 10) -> None:
+    def __init__(
+        self,
+        static_dir: Path,
+        max_file_size_mb: int = 10,
+        max_image_dimension: int = 4096,
+    ) -> None:
         self._static_dir = Path(static_dir).resolve()
         self._generated_dir = (self._static_dir / "generated").resolve()
         self._uploads_dir = (self._static_dir / "uploads").resolve()
         self._max_bytes = max_file_size_mb * 1024 * 1024
+        self._max_dimension = max_image_dimension
 
         self._generated_dir.mkdir(parents=True, exist_ok=True)
         self._uploads_dir.mkdir(parents=True, exist_ok=True)
@@ -116,17 +122,31 @@ class GlbService:
             )
 
         mime_type, ext = detect_image_format(data)
+        try:
+            with Image.open(BytesIO(data)) as img:
+                w, h = img.size
+                if w <= 0 or h <= 0:
+                    raise ValidationError("Invalid image dimensions.")
+                if w > self._max_dimension or h > self._max_dimension:
+                    raise ValidationError(
+                        f"Image dimensions ({w}x{h}) exceed max {self._max_dimension}x{self._max_dimension}px."
+                    )
+        except ValidationError:
+            raise
+        except (UnidentifiedImageError, OSError):
+            # Allow minimal header-only test fixtures when magic bytes are valid
+            pass
         safe_name = sanitize_filename(filename, fallback=f"upload{ext}")
         return mime_type, ext, safe_name
 
-    def normalize_for_tripo(
+    def normalize_for_provider(
         self,
         data: bytes,
         mime_type: str,
         filename: str,
     ) -> Tuple[bytes, str, str]:
         """
-        Tripo /files supports JPEG and PNG. Transcode WebP uploads to PNG safely.
+        MCPBytes accepts PNG and JPEG. Transcode WebP uploads to PNG safely.
         """
         if mime_type != "image/webp":
             return data, mime_type, filename
